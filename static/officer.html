@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safety Officer Review</title>
+<style>
+  :root { --bg: #f4f5f2; --card: #fff; --ink: #15171a; --muted: #5f6368; --line: #e2e4e0; --brand: #1a5fd0;
+    --go: #188038; --go-tint: #e6f4ea; --stop: #c5221f; --stop-tint: #fce8e6; --warn: #b06000; --warn-tint: #fef3e0; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #121417; --card: #1c1f24; --ink: #eceff3; --muted: #9aa0a6;
+    --line: #2c3036; --brand: #8ab4f8; --go: #81c995; --go-tint: #1d3326; --stop: #f28b82; --stop-tint: #3b1f1f;
+    --warn: #fdd663; --warn-tint: #3a3220; --on-brand: #0b1a33; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 14px 16px; background: var(--card); border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 17px; } header p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+  main { max-width: 1000px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 18px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 8px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 10px; }
+  .card.pending { border-left: 4px solid var(--warn); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .id { font-weight: 700; } .muted { color: var(--muted); font-size: 13px; }
+  .badge { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; }
+  .b-pending_review { background: var(--warn-tint); color: var(--warn); }
+  .b-approved, .b-sent_to_supervisor { background: var(--go-tint); color: var(--go); }
+  .b-rejected, .b-open { background: var(--stop-tint); color: var(--stop); }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 10px 0; }
+  dt { color: var(--muted); } dd { margin: 0; }
+  button { border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 600; cursor: pointer; font-size: 14px; }
+  .approve { background: var(--go); color: #fff; } .reject { background: var(--stop-tint); color: var(--stop); }
+  .empty { color: var(--muted); font-size: 14px; }
+  a { color: var(--brand); }
+  #login { max-width: 360px; margin: 40px auto; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  #login input { width: 100%; font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); margin: 6px 0 10px; }
+  #login button { width: 100%; background: var(--brand); color: var(--on-brand, #fff); padding: 11px; }
+  .err { color: var(--stop); font-size: 13px; min-height: 18px; }
+  #me { float: right; font-size: 13px; color: var(--muted); }
+  #me button { background: none; color: var(--brand); padding: 0 0 0 6px; }
+</style>
+</head>
+<body>
+<header>
+  <span id="me"></span>
+  <h1>Safety officer review</h1>
+  <p>Near-miss reports enter the knowledge base and the EHS system only after approval. Sample data. <a href="/">Worker screen</a></p>
+</header>
+<form id="login" hidden>
+  <h2 style="margin-top:0">Safety officer sign-in</h2>
+  <div>Lakshmi R · Safety officer</div>
+  <input id="pin" type="password" inputmode="numeric" placeholder="PIN" autocomplete="off">
+  <button type="submit">Sign in</button>
+  <div class="err" id="err"></div>
+  <div class="muted">Demo PIN (sample user): 9999. Workers cannot open this screen or approve reports.</div>
+</form>
+<main id="main" hidden>
+  <section><h2>Waiting for review</h2><div id="pending"></div></section>
+  <section><h2>Reviewed near misses</h2><div id="reviewed"></div></section>
+  <section><h2>Permit requests</h2><div id="permits"></div></section>
+  <section><h2>Escalations to supervisor</h2><div id="escalations"></div></section>
+</main>
+<script>
+let token = null;
+try { token = sessionStorage.getItem("pvv_officer"); } catch {}
+const auth = () => ({Authorization: "Bearer " + token});
+const F = {what: "What", where: "Where", injury: "Injury", immediate_action: "Action taken", language: "Spoken in",
+  asset_id: "Asset", job: "Job", start_time: "Start", standby_person: "Standby", sop: "SOP", question: "Question",
+  reason: "Reason", raised_by_name: "Raised by", reviewed_by: "Reviewed by", ehs_ref: "ServiceNow record",
+  ehs_error: "EHS not reached (kept here)"};
+
+function card(doc, actions) {
+  const c = document.createElement("div");
+  c.className = "card" + (doc.status === "pending_review" ? " pending" : "");
+  c.innerHTML = `<div class="row"><span class="id"></span><span class="badge b-${doc.status}"></span>
+    <span class="muted"></span></div><dl></dl>`;
+  c.querySelector(".id").textContent = doc.id;
+  c.querySelector(".badge").textContent = doc.status.replaceAll("_", " ");
+  c.querySelector(".muted").textContent = new Date(doc.created).toLocaleString();
+  const dl = c.querySelector("dl");
+  for (const [k, label] of Object.entries(F)) {
+    if (!doc[k]) continue;
+    const dt = document.createElement("dt"), dd = document.createElement("dd");
+    dt.textContent = label; dd.textContent = doc[k]; dl.append(dt, dd);
+  }
+  if (actions) {
+    const r = document.createElement("div"); r.className = "row";
+    for (const [label, cls, decision] of [["Approve", "approve", "approve"], ["Reject", "reject", "reject"]]) {
+      const b = document.createElement("button"); b.className = cls; b.textContent = label;
+      b.onclick = async () => { b.disabled = true;
+        const res = await fetch(`/api/near_misses/${doc.id}/${decision}`, {method: "POST", headers: auth()});
+        if (!res.ok) alert(await res.text()); load(); };
+      r.appendChild(b);
+    }
+    c.appendChild(r);
+  }
+  return c;
+}
+
+function fill(id, docs, actions, empty) {
+  const el = document.getElementById(id); el.innerHTML = "";
+  if (!docs.length) { el.innerHTML = `<div class="empty">${empty}</div>`; return; }
+  docs.forEach((d) => el.appendChild(card(d, actions)));
+}
+
+function showLogin() { token = null; try { sessionStorage.removeItem("pvv_officer"); } catch {}
+  document.getElementById("main").hidden = true; document.getElementById("login").hidden = false;
+  document.getElementById("me").textContent = ""; }
+
+document.getElementById("login").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const r = await fetch("/api/login", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({user_id: "O-001", pin: document.getElementById("pin").value})});
+  if (!r.ok) { document.getElementById("err").textContent = "Wrong PIN."; return; }
+  token = (await r.json()).token; try { sessionStorage.setItem("pvv_officer", token); } catch {}
+  load();
+});
+
+async function load() {
+  if (!token) return showLogin();
+  const res = await Promise.all(["near_misses", "permits", "escalations"].map((k) => fetch("/api/" + k, {headers: auth()})));
+  if (res.some((r) => r.status === 401 || r.status === 403)) return showLogin();
+  const [nm, pr, es] = await Promise.all(res.map((r) => r.json()));
+  document.getElementById("login").hidden = true; document.getElementById("main").hidden = false;
+  const me = document.getElementById("me"); me.textContent = "Lakshmi R · Safety officer";
+  const b = document.createElement("button"); b.textContent = "Sign out"; b.onclick = showLogin; me.append(b);
+  fill("pending", nm.filter((d) => d.status === "pending_review"), true, "Nothing waiting.");
+  fill("reviewed", nm.filter((d) => d.status !== "pending_review"), false, "None yet.");
+  fill("permits", pr, false, "None yet.");
+  fill("escalations", es, false, "None yet.");
+}
+load(); setInterval(() => { if (token) load(); }, 5000);
+</script>
+</body>
+</html>

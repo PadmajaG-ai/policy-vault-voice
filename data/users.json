@@ -1,0 +1,9 @@
+{
+  "_note": "Demo users for the prototype. PINs are shown on the sign-in screen so judges can try every role. Production: company SSO (Google Workspace via IAP, or SAP Identity Authentication).",
+  "users": [
+    {"id": "W-101", "name": "Ravi Kumar", "role": "worker", "title": "Fitter", "language": "Hindi", "pin": "1111"},
+    {"id": "W-102", "name": "Murugan S", "role": "worker", "title": "Press operator", "language": "Tamil", "pin": "2222"},
+    {"id": "W-103", "name": "Priya Nair", "role": "worker", "title": "Contract worker", "language": "English", "pin": "3333"},
+    {"id": "O-001", "name": "Lakshmi R", "role": "officer", "title": "Safety officer", "language": "English", "pin": "9999"}
+  ]
+}

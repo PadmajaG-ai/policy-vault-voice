@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Policy Vault Voice</title>
+<style>
+  :root {
+    --bg: #f4f5f2; --card: #ffffff; --ink: #15171a; --muted: #5f6368; --line: #e2e4e0;
+    --brand: #1a5fd0; --brand-tint: #e8f0fe; --go: #188038; --go-tint: #e6f4ea;
+    --stop: #c5221f; --stop-tint: #fce8e6; --warn: #b06000; --warn-tint: #fef3e0; --worker: #eef1f6;
+    --on-brand: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #121417; --card: #1c1f24; --ink: #eceff3; --muted: #9aa0a6; --line: #2c3036;
+      --brand: #8ab4f8; --brand-tint: #1f2a3d; --go: #81c995; --go-tint: #1d3326; --stop: #f28b82;
+      --stop-tint: #3b1f1f; --warn: #fdd663; --warn-tint: #3a3220; --worker: #262a31; --on-brand: #0b1a33; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--card);
+    border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
+  header { flex-wrap: wrap; row-gap: 6px; }
+  header > div:first-child { flex: 1 1 220px; }
+  header h1 { font-size: 16px; margin: 0; font-weight: 650; }
+  header .area { color: var(--muted); font-size: 13px; }
+  .spacer { flex: 1; }
+  .pill { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 99px; background: var(--line);
+    color: var(--muted); white-space: nowrap; }
+  .pill.live { background: var(--go-tint); color: var(--go); }
+  .pill.lat { background: var(--brand-tint); color: var(--brand); font-variant-numeric: tabular-nums; }
+  main { display: grid; grid-template-columns: 1fr 300px; gap: 16px; max-width: 1100px; margin: 0 auto;
+    padding: 16px 16px 140px; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .panel h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+    margin: 0 0 10px; font-weight: 650; }
+  #chat { display: flex; flex-direction: column; gap: 10px; min-height: 300px; }
+  .msg { max-width: 88%; padding: 10px 13px; border-radius: 14px; }
+  .msg.worker { align-self: flex-end; background: var(--worker); border-bottom-right-radius: 4px; }
+  .msg.agent { align-self: flex-start; background: var(--brand-tint); border-bottom-left-radius: 4px; }
+  .msg .who { font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--card);
+    border: 1px solid var(--line); }
+  .chip b { color: var(--brand); }
+  .empty { color: var(--muted); text-align: center; padding: 40px 10px; }
+  .draft { border: 2px solid var(--warn); background: var(--warn-tint); border-radius: 12px; padding: 12px;
+    margin-top: 12px; }
+  .draft.done { border-color: var(--go); background: var(--go-tint); }
+  .draft.cancelled { opacity: .55; border-style: dashed; }
+  .draft .t { font-weight: 650; margin-bottom: 4px; }
+  .draft dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 6px 0; font-size: 14px; }
+  .draft dt { color: var(--muted); }
+  .draft .hint { font-size: 13px; color: var(--warn); font-weight: 600; }
+  .draft.done .hint { color: var(--go); }
+  #log { list-style: none; padding: 0; margin: 0; font-size: 13px; display: flex; flex-direction: column; gap: 8px; }
+  #log li { border-left: 3px solid var(--line); padding-left: 8px; }
+  #log li.ok { border-color: var(--go); } #log li.bad { border-color: var(--stop); }
+  #log li.warn { border-color: var(--warn); }
+  #log .k { font-weight: 600; } #log .time { color: var(--muted); font-size: 11px; }
+  .lat-list { font-size: 13px; color: var(--muted); margin-top: 6px; font-variant-numeric: tabular-nums; }
+  #dock { position: fixed; left: 0; right: 0; bottom: 0; background: linear-gradient(transparent, var(--bg) 30%);
+    padding: 24px 16px 18px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  #talk { width: min(420px, 100%); height: 74px; border: 0; border-radius: 18px; font-size: 18px; font-weight: 700;
+    letter-spacing: .04em; color: #fff; background: var(--stop); cursor: pointer; touch-action: none;
+    user-select: none; -webkit-user-select: none; box-shadow: 0 6px 18px rgba(0,0,0,.18); }
+  #talk.start { background: var(--brand); color: var(--on-brand); }
+  #talk.held { transform: scale(.98); box-shadow: 0 0 0 6px var(--stop-tint); }
+  #talk:disabled { opacity: .5; cursor: default; }
+  #status { font-size: 13px; color: var(--muted); min-height: 18px; text-align: center; }
+  a { color: var(--brand); }
+  #signin { position: fixed; inset: 0; background: rgba(10,12,15,.55); display: flex; align-items: center;
+    justify-content: center; padding: 16px; z-index: 5; }
+  #signin[hidden] { display: none; }
+  .si { background: var(--card); border-radius: 16px; padding: 20px; width: min(380px, 100%);
+    box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+  .si h2 { margin: 0 0 4px; font-size: 18px; } .si p { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  .si label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+  .si select, .si input { width: 100%; font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--bg); color: var(--ink); }
+  .si button { width: 100%; margin-top: 14px; padding: 12px; border: 0; border-radius: 10px; background: var(--brand);
+    color: var(--on-brand); font: inherit; font-weight: 700; cursor: pointer; }
+  .si .err { color: var(--stop); font-size: 13px; min-height: 18px; margin-top: 8px; }
+  .si .demo { font-size: 12px; color: var(--muted); margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+  .who { font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .who button { background: none; border: 0; color: var(--brand); cursor: pointer; font: inherit; padding: 0 0 0 6px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Policy Vault Voice</h1>
+    <div class="area">Line 2 and Tank Farm · prototype with sample data</div>
+  </div>
+  <div class="spacer"></div>
+  <span class="who" id="who"></span>
+  <span id="lat" class="pill lat" title="Button release to first word of the reply">latency –</span>
+  <span id="conn" class="pill">offline</span>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>Conversation</h2>
+    <div id="chat"><div class="empty" id="empty">Press <b>Start session</b>, then hold the button and ask.<br>
+      Try: “Tank 3 cleaning ke liye kya chahiye?”</div></div>
+    <div id="drafts"></div>
+  </section>
+  <aside style="display:flex;flex-direction:column;gap:16px">
+    <section class="panel">
+      <h2>Latency</h2>
+      <div>Button release → first word</div>
+      <div class="lat-list" id="latlist">No turns yet</div>
+    </section>
+    <section class="panel">
+      <h2>Action log</h2>
+      <ul id="log"><li class="time" style="border:0">Tool calls and writes appear here.</li></ul>
+    </section>
+    <section class="panel" style="font-size:13px">
+      <h2>Guard-rails</h2>
+      Answers come only from approved SOPs. Nothing is written without a spoken read-back and a yes.
+      Gas limits are checked in code. Near-miss reports wait for the
+      <a href="/officer" target="_blank">safety officer</a>.
+    </section>
+  </aside>
+</main>
+
+<div id="signin">
+  <form class="si" id="siform">
+    <h2>Sign in for your shift</h2>
+    <p>Permits and reports are recorded under your name.</p>
+    <label for="siuser">Worker</label>
+    <select id="siuser"></select>
+    <label for="sipin">PIN</label>
+    <input id="sipin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="4-digit PIN">
+    <button type="submit">Sign in</button>
+    <div class="err" id="sierr"></div>
+    <div class="demo">Demo PINs (sample users): Ravi 1111 · Murugan 2222 · Priya 3333.<br>
+      Safety officer screen: <a href="/officer" target="_blank">/officer</a> (PIN 9999).</div>
+  </form>
+</div>
+
+<div id="dock">
+  <button id="talk" class="start">START SESSION</button>
+  <div id="status">Chrome works best. Allow the microphone when asked. Space bar also works.</div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let ws, inCtx, outCtx, worklet, stream;
+let talking = false, connected = false, nextT = 0, playing = [];
+let pending = [], tRelease = null, gotAudio = true, lats = [];
+let workerBubble = null, agentBubble = null, sessionTimer = null;
+let token = null, me = null;
+
+function keep(k, v) { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch {} }
+function recall(k) { try { return sessionStorage.getItem(k); } catch { return null; } }
+
+function signedIn(t, u) {
+  token = t; me = u; keep("pvv_token", t); keep("pvv_user", JSON.stringify(u));
+  $("signin").hidden = true;
+  $("who").textContent = `${u.name} · ${u.title}`;
+  const b = document.createElement("button"); b.textContent = "Switch"; b.onclick = signOut; $("who").append(b);
+}
+
+function signOut() {
+  token = me = null; keep("pvv_token", null); keep("pvv_user", null);
+  if (ws && ws.readyState < 2) ws.close();
+  $("who").textContent = ""; $("signin").hidden = false; $("sipin").value = ""; $("sipin").focus();
+  // next worker starts with a clean screen
+  $("chat").innerHTML = '<div class="empty" id="empty">Press <b>Start session</b>, then hold the button and ask.</div>';
+  $("drafts").innerHTML = ""; $("log").innerHTML = '<li class="time" style="border:0">Tool calls and writes appear here.</li>';
+  lats = []; $("lat").textContent = "latency –"; $("latlist").textContent = "No turns yet";
+  workerBubble = agentBubble = null;
+}
+
+async function loadUsers() {
+  const users = (await (await fetch("/api/users")).json()).filter((u) => u.role === "worker");
+  $("siuser").innerHTML = "";
+  for (const u of users) { const o = document.createElement("option"); o.value = u.id;
+    o.textContent = `${u.name} · ${u.title} (${u.language})`; $("siuser").append(o); }
+}
+
+$("siform").addEventListener("submit", async (e) => {
+  e.preventDefault(); $("sierr").textContent = "";
+  const r = await fetch("/api/login", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({user_id: $("siuser").value, pin: $("sipin").value})});
+  if (!r.ok) { $("sierr").textContent = "Wrong PIN. Try again."; return; }
+  const d = await r.json(); signedIn(d.token, d.user);
+});
+
+loadUsers();
+{ const t = recall("pvv_token"), u = recall("pvv_user"); if (t && u) signedIn(t, JSON.parse(u)); }
+
+function setStatus(t) { $("status").textContent = t; }
+function now() { return new Date().toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", second: "2-digit"}); }
+
+function bubble(cls, who) {
+  $("empty")?.remove();
+  const d = document.createElement("div");
+  d.className = "msg " + cls;
+  d.innerHTML = `<div class="who">${who}</div><div class="txt"></div><div class="chips"></div>`;
+  $("chat").appendChild(d);
+  d.scrollIntoView({block: "end", behavior: "smooth"});
+  return d;
+}
+
+function logItem(kind, text, cls = "") {
+  const first = $("log").querySelector(".time[style]");
+  if (first) first.remove();
+  const li = document.createElement("li");
+  li.className = cls;
+  li.innerHTML = `<span class="k"></span> <span class="d"></span><div class="time">${now()}</div>`;
+  li.querySelector(".k").textContent = kind;
+  li.querySelector(".d").textContent = text;
+  $("log").prepend(li);
+}
+
+const LABELS = {permits: "Permit request", near_misses: "Near-miss report"};
+const FIELDS = {asset_id: "Asset", job: "Job", start_time: "Start", standby_person: "Standby", sop: "SOP",
+  what: "What", where: "Where", injury: "Injury", immediate_action: "Action taken", language: "Spoken in"};
+
+function showDraft(e) {
+  const card = document.createElement("div");
+  card.className = "draft"; card.id = "draft-" + e.draft_id;
+  const rows = Object.entries(e.doc).filter(([, v]) => v)
+    .map(([k, v]) => `<dt>${FIELDS[k] || k}</dt><dd style="margin:0"></dd>`).join("");
+  card.innerHTML = `<div class="t">Read-back · ${LABELS[e.kind] || e.kind}</div><dl>${rows}</dl>
+    <div class="hint">Waiting for a spoken “yes” (haan / aamaa)…</div>`;
+  const dds = card.querySelectorAll("dd");
+  Object.entries(e.doc).filter(([, v]) => v).forEach(([, v], i) => dds[i].textContent = v);
+  $("drafts").prepend(card);
+  card.scrollIntoView({block: "end", behavior: "smooth"});
+}
+
+function onEvent(e) {
+  switch (e.type) {
+    case "ready":
+      connected = true; $("conn").textContent = "live"; $("conn").className = "pill live";
+      $("talk").className = ""; $("talk").textContent = "HOLD TO SPEAK"; $("talk").disabled = false;
+      setStatus(`Connected to ${e.model}. Hold the button while you talk.`);
+      let left = e.max_seconds;
+      sessionTimer = setInterval(() => { left--; if (left === 60) setStatus("1 minute left in this session."); }, 1000);
+      break;
+    case "heard":
+      if (!workerBubble) workerBubble = bubble("worker", "Worker");
+      workerBubble.querySelector(".txt").textContent += e.text;
+      break;
+    case "said":
+      if (!agentBubble) agentBubble = bubble("agent", "Assistant");
+      agentBubble.querySelector(".txt").textContent += e.text;
+      break;
+    case "sources":
+      if (!agentBubble) agentBubble = bubble("agent", "Assistant");
+      for (const s of e.ids) {
+        const c = document.createElement("span"); c.className = "chip";
+        c.innerHTML = `<b></b> `; c.querySelector("b").textContent = s.id; c.append(s.title);
+        agentBubble.querySelector(".chips").appendChild(c);
+      }
+      break;
+    case "tool":
+      logItem(e.name, e.ok ? JSON.stringify(e.args) : "rejected: " + JSON.stringify(e.args), e.ok ? "" : "bad");
+      break;
+    case "draft":
+      showDraft(e); logItem("Read-back", `${LABELS[e.kind]} drafted (${e.draft_id}), waiting for yes`, "warn");
+      break;
+    case "action": {
+      const card = e.draft_id && $("draft-" + e.draft_id);
+      if (card && e.status === "cancelled") card.classList.add("cancelled");
+      else if (card) { card.classList.add("done");
+        card.querySelector(".hint").textContent = `✓ ${e.id} · ${e.status.replaceAll("_", " ")}`; }
+      logItem(e.kind.replace("_", " "), e.detail + (e.ehs_ref ? ` (EHS ${e.ehs_ref})` : ""),
+        e.status === "fail" ? "bad" : "ok");
+      break;
+    }
+    case "latency":
+      break;   // we show the browser-side number, which includes the network
+    case "interrupted":
+      stopPlayback(); agentBubble = null;
+      break;
+    case "turn_done":
+      if (workerBubble && !workerBubble.querySelector(".txt").textContent.trim()) workerBubble.remove();
+      agentBubble = null; workerBubble = null;
+      break;
+    case "error":
+      setStatus("⚠ " + e.message); logItem("error", e.message, "bad");
+      break;
+  }
+}
+
+function playChunk(buf) {
+  if (talking) return;                              // worker is speaking: drop stale reply audio
+  if (!gotAudio && tRelease) {
+    gotAudio = true;
+    const ms = Math.round(performance.now() - tRelease);
+    lats.push(ms);
+    const sorted = [...lats].sort((a, b) => a - b), med = sorted[Math.floor(sorted.length / 2)];
+    $("lat").textContent = (ms / 1000).toFixed(1) + " s";
+    $("latlist").textContent = `Last ${ms} ms · median ${med} ms over ${lats.length} turn${lats.length > 1 ? "s" : ""}`;
+  }
+  const pcm = new Int16Array(buf), f = new Float32Array(pcm.length);
+  for (let i = 0; i < pcm.length; i++) f[i] = pcm[i] / 32768;
+  const ab = outCtx.createBuffer(1, f.length, 24000);
+  ab.copyToChannel(f, 0);
+  const src = outCtx.createBufferSource();
+  src.buffer = ab; src.connect(outCtx.destination);
+  nextT = Math.max(nextT, outCtx.currentTime + 0.03);
+  src.start(nextT); nextT += ab.duration;
+  playing.push(src); src.onended = () => { playing = playing.filter((s) => s !== src); };
+}
+
+function stopPlayback() {
+  for (const s of playing) { try { s.stop(); } catch {} }
+  playing = []; nextT = 0;
+}
+
+const WORKLET = `class Cap extends AudioWorkletProcessor {
+  process(inputs) { const ch = inputs[0][0]; if (ch) this.port.postMessage(ch.slice(0)); return true; } }
+registerProcessor("cap", Cap);`;
+
+async function start() {
+  $("talk").disabled = true; setStatus("Starting microphone…");
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio: {channelCount: 1, echoCancellation: true,
+      noiseSuppression: true, autoGainControl: true}});
+  } catch (err) { setStatus("Microphone blocked. Allow it in the address bar and reload."); $("talk").disabled = false; return; }
+  inCtx = new AudioContext({sampleRate: 16000});
+  outCtx = new AudioContext({sampleRate: 24000});
+  await inCtx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], {type: "text/javascript"})));
+  worklet = new AudioWorkletNode(inCtx, "cap");
+  inCtx.createMediaStreamSource(stream).connect(worklet);
+  worklet.port.onmessage = (ev) => {
+    if (!talking || ws.readyState !== 1) return;
+    for (const v of ev.data) pending.push(Math.max(-1, Math.min(1, v)) * 32767);
+    if (pending.length >= 320) { ws.send(new Int16Array(pending).buffer); pending = []; }   // 20 ms chunks
+  };
+  setStatus("Connecting to Gemini Live…");
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws/live?token=" + encodeURIComponent(token || ""));
+  ws.binaryType = "arraybuffer";
+  ws.onmessage = (m) => typeof m.data === "string" ? onEvent(JSON.parse(m.data)) : playChunk(m.data);
+  ws.onclose = (ev) => {
+    connected = false; clearInterval(sessionTimer);
+    if (ev.code === 4401) { setStatus("Please sign in again."); signOut(); }
+    $("conn").textContent = "offline"; $("conn").className = "pill";
+    $("talk").className = "start"; $("talk").textContent = "START SESSION"; $("talk").disabled = false;
+    if (!$("status").textContent.startsWith("⚠")) setStatus("Session ended. Press Start session to talk again.");
+  };
+}
+
+function press() {
+  if (!connected || talking) return;
+  stopPlayback(); talking = true; pending = []; agentBubble = null;
+  workerBubble = bubble("worker", "Worker");
+  ws.send(JSON.stringify({type: "start"}));
+  $("talk").classList.add("held"); $("talk").textContent = "LISTENING… RELEASE TO SEND";
+}
+
+function release() {
+  if (!talking) return;
+  talking = false;
+  if (pending.length) { ws.send(new Int16Array(pending).buffer); pending = []; }
+  ws.send(JSON.stringify({type: "stop"}));
+  tRelease = performance.now(); gotAudio = false;
+  $("talk").classList.remove("held"); $("talk").textContent = "HOLD TO SPEAK";
+  setStatus("Thinking…");
+  setTimeout(() => { if (!talking) setStatus("Hold the button to reply or interrupt."); }, 1500);
+}
+
+$("talk").addEventListener("click", () => { if (!token) { $("signin").hidden = false; return; } if (!connected && !$("talk").disabled && $("talk").classList.contains("start")) start(); });
+$("talk").addEventListener("pointerdown", (e) => { if (connected) { e.preventDefault(); $("talk").setPointerCapture(e.pointerId); press(); } });
+$("talk").addEventListener("pointerup", release);
+$("talk").addEventListener("pointercancel", release);
+window.addEventListener("keydown", (e) => { if (e.code === "Space" && !e.repeat && connected) { e.preventDefault(); press(); } });
+window.addEventListener("keyup", (e) => { if (e.code === "Space") { e.preventDefault(); release(); } });
+</script>
+</body>
+</html>

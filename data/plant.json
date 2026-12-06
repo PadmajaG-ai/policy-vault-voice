@@ -1,0 +1,95 @@
+{
+  "_note": "Synthetic sample data for the Policy Vault Voice prototype. Not from any real plant. Gas limits are typical published confined-space values, used here as sample thresholds.",
+  "area": "Line 2 and Tank Farm",
+  "assets": {
+    "TANK-1": "Solvent storage tank 1 (confined space)",
+    "TANK-2": "Solvent storage tank 2 (confined space)",
+    "TANK-3": "Process water tank 3 (confined space, H2S risk)",
+    "TANK-4": "Process water tank 4 (confined space)",
+    "LINE-2-PRESS": "Line 2 hydraulic press",
+    "BOILER-2": "Boiler 2 (hot work area)"
+  },
+  "gas_limits": {
+    "o2_percent": {"min": 19.5, "max": 23.5},
+    "h2s_ppm": {"max": 10},
+    "lel_percent": {"max": 10}
+  },
+  "sops": [
+    {
+      "id": "SOP-07",
+      "title": "Confined space entry",
+      "applies_to": ["TANK-1", "TANK-2", "TANK-3", "TANK-4"],
+      "jobs": ["tank cleaning", "tank inspection", "confined space entry"],
+      "steps": [
+        "Isolate and lock out inlet and outlet valves",
+        "Gas test before entry and every 30 minutes (O2, H2S, LEL)",
+        "Full-body harness with lifeline",
+        "Standby person outside for the whole job, never leaves",
+        "Confined-space permit signed by the shift supervisor"
+      ],
+      "why": ["INC-0412"]
+    },
+    {
+      "id": "SOP-12",
+      "title": "Work at height and ladders",
+      "applies_to": ["LINE-2-PRESS", "BOILER-2", "TANK-1", "TANK-2", "TANK-3", "TANK-4"],
+      "jobs": ["ladder work", "work at height"],
+      "steps": [
+        "Harness above 1.8 m",
+        "Ladder footed by a second person",
+        "Clear oil and debris from the ladder base"
+      ],
+      "why": ["NM-0198"]
+    },
+    {
+      "id": "SOP-15",
+      "title": "Lockout-tagout for presses",
+      "applies_to": ["LINE-2-PRESS"],
+      "jobs": ["die change", "press maintenance", "press cleaning"],
+      "steps": [
+        "Stop the press and switch the main isolator off",
+        "Put your own lock and tag on the isolator",
+        "Bleed hydraulic pressure and try the start button to prove it is dead",
+        "Only the person who put the lock removes it"
+      ],
+      "why": ["INC-0377"]
+    },
+    {
+      "id": "SOP-21",
+      "title": "Hot work (welding, cutting, grinding)",
+      "applies_to": ["BOILER-2", "LINE-2-PRESS"],
+      "jobs": ["welding", "cutting", "grinding", "hot work"],
+      "steps": [
+        "Hot-work permit from the shift supervisor",
+        "Remove or cover flammables within 11 m",
+        "Fire extinguisher and a fire watch at the spot",
+        "Fire watch stays 30 minutes after the work ends"
+      ],
+      "why": ["INC-0290"]
+    }
+  ],
+  "incidents": [
+    {
+      "id": "INC-0412",
+      "year": 2019,
+      "summary": "A fitter entered Tank 3 alone to clean it and collapsed from H2S. He was rescued late because nobody was outside. The standby-person rule and the 30-minute gas re-test were added to SOP-07 after this."
+    },
+    {
+      "id": "INC-0377",
+      "year": 2021,
+      "summary": "During a die change on the Line 2 press, a co-worker restarted the press while the operator's hand was inside. Finger injury. Personal locks on the isolator became mandatory."
+    },
+    {
+      "id": "INC-0290",
+      "year": 2018,
+      "summary": "Sparks from welding near Boiler 2 reached solvent drums and started a small fire. The 11 m clearance and the 30-minute fire watch were added."
+    }
+  ],
+  "approved_near_misses": [
+    {
+      "id": "NM-0198",
+      "year": 2026,
+      "summary": "A ladder slipped on an oily floor near the Line 2 press; the worker held the rail. Led to the 'clear the ladder base' step in SOP-12."
+    }
+  ]
+}

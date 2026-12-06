@@ -1,0 +1,8 @@
+.env
+.venv/
+data/runtime.json
+__pycache__/
+*.pyc
+.pytest_cache/
+demo/out/
+demo/clips/
